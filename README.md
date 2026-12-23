@@ -9,7 +9,7 @@ This repo contains **two separate tools** built on the same parser (`scripts/ses
 | **Agent Skill** (`SKILL.md`) | Inside a coding agent session | Yes | Structured retrospectives: stage timeline, model-fit scorecard, verification gaps, and concrete next-time changes |
 | **Terminal Explorer TUI** (`scripts/session_tui.py`) | Directly in your terminal | No (deterministic) | Fast, live browsing of local sessions, inputs, child runs, tokens, elapsed time, and tool warnings |
 
-Both tools are **read-only**—they never replay logged commands, modify session logs, or send data anywhere. Note that session titles, prompts, and logs may contain sensitive information.
+Neither tool replays logged commands or modifies session logs. The standalone TUI processes logs locally without an LLM; the Agent Skill supplies reviewed evidence to its host coding agent, so data handling depends on that host and its configured model provider. Session titles, prompts, and logs may contain sensitive information.
 
 ---
 
