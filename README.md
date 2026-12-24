@@ -45,6 +45,8 @@ You can also ask for a deeper slice right away or as a follow-up:
 
 Browse your local Copilot CLI sessions interactively in the terminal with zero external dependencies (Python 3 stdlib only). Both the picker and open sessions auto-refresh every 2 seconds.
 
+![Terminal Explorer TUI showing session inputs, expanded child review runs, models, token counts, skills, warnings, and elapsed times](references/images/session-viewer-excerpt.png)
+
 ### Quick start
 
 ```sh
