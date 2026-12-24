@@ -1,131 +1,131 @@
-# Session explorer
+# Session Review
 
-Browse a Copilot CLI session locally without an LLM. Omit the argument to
-choose from local sessions, or provide a specific session:
+Inspect past GitHub Copilot CLI sessions (`events.jsonl`) locally.
 
-```sh
-python3 session-review/scripts/session_tui.py /path/to/session-directory
+This repo contains **two separate tools** built on the same parser (`scripts/session_events.py`):
+
+| Tool | Runs where | Uses an LLM? | Best for |
+|---|---|---|---|
+| **Agent Skill** (`SKILL.md`) | Inside a coding agent session | Yes | Structured retrospectives: stage timeline, model-fit scorecard, verification gaps, and concrete next-time changes |
+| **Terminal Explorer TUI** (`scripts/session_tui.py`) | Directly in your terminal | No (deterministic) | Fast, live browsing of local sessions, inputs, child runs, tokens, elapsed time, and tool warnings |
+
+Neither tool replays logged commands or modifies session logs. The standalone TUI processes logs locally without an LLM; the Agent Skill supplies reviewed evidence to its host coding agent, so data handling depends on that host and its configured model provider. Session titles, prompts, and logs may contain sensitive information.
+
+---
+
+## 1. Agent Skill (LLM-assisted retrospective)
+
+Use this inside a Copilot CLI (or compatible agent) session when you want an opinionated review of what happened in a past run.
+
+### How to run it
+
+Invoke the skill and point it at a session directory or `events.jsonl` file:
+
+```text
+/session-review ~/.copilot/session-state/<session-id>
 ```
 
-The session picker refreshes every two seconds and shows the relative time
-since the last event, shortened session ID, project directory, and saved
-session title. When the first prompt differs from the saved title and there
-is room, the row shows its opening text in quotes after the title. The
-breadcrumb keeps just the title. The selected session's exact modification
-time appears at the bottom. If the title is absent, the picker shows the first user request found
-in the first 5,000 events. A `!` marks missing or unreadable metadata; select
-that row to see the reason at the bottom of the screen.
-Press `/` in the picker to find a session by full or partial ID, title, or
-text from the first user request. Matching is case-insensitive. Later inputs,
-assistant replies, and tool output are excluded. Submit an empty search to
-show all sessions again.
+You can also ask for a deeper slice right away or as a follow-up:
+- `stage N` — expand one stage from the table
+- `skill fit` — audit whether invoked skills helped or misfired (uses `references/skill-fit.md`)
+- `model fit` — expand the model/effort scorecard
+- `agent fit` (or `holding it right`) — workflow and configuration checklist (uses `references/agent-fit.md`)
+- `deep dive` — full chronology with timestamps and line numbers
 
-A chevron at the far left marks a parent. The picker checks recorded CLI
-launches in the background and nests a local session only when the launch
-identifies it. Each row shows that session's own working folder. Right expands
-a parent, then moves to its first child. Left collapses an expanded row or
-returns to the parent. Enter opens the selected session at any level.
-Searching for a child reveals its parents so you can see where it came from.
-Above the divider, a breadcrumb shows the views you opened, for example
-`Sessions › Review login › Input 3: Check the failing test › Run tests`.
-Moving the highlight does not change it. On narrow screens, older parts
-of the trail drop out first.
-The picker reads single-line YAML string values from workspace metadata; other
-YAML forms are marked unsupported. Titles and requests may contain sensitive
-information.
+### How it's structured
 
-You can pass an `events.jsonl` file instead. Use the arrow keys or `j`/`k` to
-select an input, Enter to view its evidence, `/` to search input text, models
-and skills, and `b` or `q` to return from the detail view. In a session, `q`
-returns to the picker; in the picker, `q` exits. When opening a session directly
-by path, `q` exits instead. An open session also refreshes every two seconds.
-If the log is temporarily incomplete or cannot be read, the last valid view
-remains visible with a warning and refresh is retried. Sort with `t` for tokens, `d` for
-duration, `r` for requests, `c` for tool calls, or `o` for original order.
-Widen the terminal to see all columns. An input marked `▸` launched a separate
-Copilot session. Right goes one level deeper; Left goes one level back.
-Right opens a leaf session from the picker. On an input with children, Right
-shows the children and a second Right selects the first child. On a child
-or an input without children, Right opens its details. Left returns to the
-same row, then to its parent if it has one. On an expanded parent, Left
-collapses the children. On a collapsed top-level input, Left returns to the
-picker (or exits if opened by path). Sorting
-moves whole groups. Press Enter on any input to inspect its own tool activity,
-even if it launched no child session. Beside the input number, `!` means the input
-or a linked child has an outstanding tool warning. `?` means a call has no
-recorded completion or a child log could not be read. If both apply, `!`
-takes precedence. The footer identifies the source for the selected row;
-expand the input to see each child's marker. Resolved warnings do not count.
-In input details, `YOUR INPUT` introduces the recorded message. A `│` marks
-every line of the quote, including blank lines and wrapped continuations.
-Paragraphs and code indentation are preserved. Tool feedback appears outside the quote.
-In both input and child details,
-Up/Down moves the `›` reading marker one line at a time. Read-only text stays
-unhighlighted. Shift+Up and Shift+Down jump to the previous or next section
-heading without wrapping around. Use `[` and `]` if your terminal intercepts
-shifted arrows. Tab and Shift+Tab jump forward and backward between actions;
-the focused action is highlighted and its shortcut appears in the footer.
-A single call appears directly,
-with its outcome and duration. For turns with multiple calls, Right shows the
-individual calls and Left collapses them. Turn labels use the first
-call's recorded description or target. Each turn shows one start line.
-Calls inside a turn are indented and omit line numbers. Press Right or Enter on a call
-to see its start and completion lines. Outstanding tool warnings
-appear at the top. Select a warning in that list or an individual call and press Enter to
-show its recorded reason, exit code if present, and any verified retry.
-An amber `!` marks an outcome still worth inspecting. A matching successful
-skill retry or supported Prettier or Ruff recheck in the same input or child
-session clears the amber marker. The original call remains in the history.
-An unrelated success or a formatting rewrite alone does not clear a warning.
-`?` means no completion was
-recorded. A muted `✓` marks a successful call, including a shell command that
-reported success. `✓ Output saved` means its output was saved separately.
-Press Enter on the call to see the recorded exit code. Nonzero codes depend on the command: for
-example, a search can return `1` when it finds no matches. Raw commands and output
-are not shown. Child session details open with the name, status, duration, and
-reported conclusion. Press Enter on the conclusion to read the full recorded
-statement, or on **Session details** for identifiers, timestamps, model, skills,
-and token counts. A child's statement is not a verified outcome. Keyboard
-shortcuts stay in the bottom row and reflect the current selection.
-Child metrics come from the child's local log and never
-change the parent totals. A child's duration requires a recorded start and
-shutdown; its details also show the observed span when shutdown is missing.
-The explorer never runs logged commands or writes a report. Session text may
-contain sensitive information.
+- `SKILL.md` — core workflow, evidence rules, and the default one-screen stage view
+- `references/skill-fit.md` — loaded only when auditing skills or proposing/applying skill edits
+- `references/agent-fit.md` — loaded only for `agent fit` drill-downs
+- `scripts/session_events.py` — deterministic Python 3 extractor the agent calls so it doesn't grep raw JSONL
 
-For an LLM review, `python3 session-review/scripts/session_events.py
-/path/to/session-directory --evidence` inventories recorded failures, matching
-retries, unmatched calls and unfinished background shells in the parent and
-reliably linked descendants.
-These are leads, not verdicts: failed tests or lint can be normal iteration.
-The inventory reports unlinked launches, unavailable child logs, and subagent
-calls for further inspection. It does not discover every delegation form.
+---
 
-The request count is the number of attributed usage records. Input, output and
-cache tokens are summed across those records; cached tokens are not added to the
-input total. Tool counts are starts, not successful commands or tests.
+## 2. Terminal Explorer TUI (deterministic, no LLM)
 
-The `Elapsed` column shows right-aligned seconds from the user input.
-A fixed column to the left holds `≥` for lower bounds. The column to the
-right stays blank unless the log records a linked interruption.
+Browse your local Copilot CLI sessions interactively in the terminal with zero external dependencies (Python 3 stdlib only). Both the picker and open sessions auto-refresh every 2 seconds.
+
+### Quick start
+
+```sh
+# Open the interactive session picker
+python3 scripts/session_tui.py
+
+# Or jump straight to a specific session directory or events.jsonl file
+python3 scripts/session_tui.py /path/to/session-directory
+python3 scripts/session_tui.py /path/to/events.jsonl
+```
+
+### Controls
+
+| Key | In session picker | In a session / detail view |
+|---|---|---|
+| `↑` / `↓` or `j` / `k` | Move selection | Move selection (or reading marker `›` in details) |
+| `Enter` | Open selected session | Open input details / inspect selected warning or call |
+| `→` / `←` | Expand/collapse parent & child sessions | Drill into children or tool calls / go back one level |
+| `/` | Filter by ID, title, or first request (empty resets) | Filter inputs by text, models, and skills |
+| `t` `d` `r` `c` `o` | — | Sort by **t**okens, **d**uration, **r**equests, **c**alls, or **o**riginal order |
+| `Shift+↑` / `Shift+↓` (or `[` / `]`) | — | Jump between section headings in detail views |
+| `Tab` / `Shift+Tab` | — | Cycle between focusable actions in detail views |
+| `b` / `q` | `q` exits | `b` goes back; `q` returns to picker (or exits if opened by path) |
+
+*(Keyboard shortcuts always stay visible in the bottom row and update to match your current selection.)*
+
+### Status icons
+
+| Icon | Meaning |
+|---|---|
+| `▸` | Row has linked child Copilot session(s) — press `→` to expand |
+| `!` (amber) | Outstanding tool warning (or unreadable metadata in the picker). Cleared automatically when a matching skill retry or supported Prettier/Ruff recheck succeeds in the same input or child session |
+| `?` | Tool call has no recorded completion, a child log couldn't be read, or a metric is unknown (`!` takes precedence if both apply) |
+| `✓` | Completed tool call (`✓ Output saved` means output was written separately). Press `Enter` to see the recorded exit code |
+
+### Reading the `Elapsed` column
+
+The `Elapsed` column shows right-aligned seconds from the user input (`≥` on the left means a lower bound; `×` on the right means a linked interruption):
 
 | Example | Meaning |
 |---|---|
-| `346.3s` | Time to the first linked, timestamped final answer. Repeated final messages do not extend it. |
-| `130.0s ×` | Time to a recorded interruption. A later linked final answer replaces this ending. A follow-up prompt alone does not count as an interruption. |
-| `≥ 200.0s` | Time to the last linked activity, rounded down to a tenth of a second. The ending is unknown. Input details identify the activity. |
-| `-` | There are no usable timestamps for the interval. `- ×` means an interruption is known but its duration is not. |
+| `346.3s` | Time to the first linked, timestamped final answer (repeated final messages don't extend it) |
+| `130.0s ×` | Time to a recorded interruption (a later linked final answer replaces this ending) |
+| `≥ 200.0s` | Time to the last linked activity, rounded down to 0.1s (ending unknown) |
+| `-` | No usable timestamps (`- ×` means an interruption is known, duration is not) |
 
-For child session rows, elapsed time runs from session start to shutdown, or
-to the last observed event if shutdown was not recorded. Other unknown metrics
-still use `?`.
+For child sessions, elapsed time runs from session start to shutdown (or last observed event if shutdown wasn't recorded).
 
-An explicit originating message ID connects a reply to its input even after
-a follow-up. Tool completions follow the matching call. Otherwise, events
-with interaction IDs are matched by ID. Usage records and other events
-without one are attributed to the active assistant turn, so their attribution
-depends on the event sequence. The detail view reports missing evidence and
-unmatched tool calls; ambiguous or unassigned records are not silently assigned.
-The explorer links direct one-shot Copilot launches by explicit session ID or
-the CLI's resume footer in the matching shell result. Unlinked sessions and
-other forms of delegation are not inferred from timestamps or session names.
+---
+
+## 3. Standalone CLI extractor (`scripts/session_events.py`)
+
+You can also run the underlying parser directly to get JSON or compact text summaries:
+
+```sh
+# Default JSON inventory (milestones, tool counts, model/effort usage, skills)
+python3 scripts/session_events.py /path/to/session-directory
+
+# Evidence leads (failures, retries, unmatched calls, unfinished shells, linked children)
+python3 scripts/session_events.py /path/to/session-directory --evidence
+
+# Timeline or bounded tool activity
+python3 scripts/session_events.py /path/to/session-directory --timeline
+python3 scripts/session_events.py /path/to/session-directory --activity --lines 1 200
+```
+
+---
+
+## How metrics and links work
+
+- **Counts:** Request count is the number of attributed usage records. Input, output, and cache tokens are summed separately (cache tokens are not added to input). Tool counts are **starts**, not verified successes.
+- **Turn attribution:** Replies link to inputs via explicit originating message IDs or interaction IDs. Events without an interaction ID (such as usage records) attach to the active assistant turn. Ambiguous or unassigned records are surfaced rather than silently guessed.
+- **Child sessions:** Direct one-shot Copilot CLI launches are linked only when the log contains an explicit session ID or resume footer. Other delegation forms are not guessed from timestamps or names. Child metrics stay in the child row and never alter parent totals.
+- **Metadata:** The picker reads single-line YAML string values from workspace metadata (other YAML forms are flagged as unsupported) and falls back to the first user request within the first 5,000 events if no title exists.
+
+---
+
+## Running tests
+
+Requires Python 3 (no external packages):
+
+```sh
+python3 -m unittest discover -s tests -v
+```
